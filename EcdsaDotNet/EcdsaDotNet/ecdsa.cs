@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Security.Cryptography;
 using System.Numerics;
 using System.Text;
@@ -7,8 +8,11 @@ namespace EllipticCurve {
 
     public static class Ecdsa {
 
-        public static Signature sign(string message, PrivateKey privateKey, string hashfunc = "sha256") {
+        public static Signature sign(string message, PrivateKey privateKey, string hashfunc = null) {
             CurveFp curve = privateKey.curve;
+            if (hashfunc == null) {
+                hashfunc = defaultHash(curve);
+            }
             byte[] byteMessage = computeHash(message, hashfunc);
             int orderBitLen = curve.NBitLength;
             BigInteger numberMessage = Utils.Integer.numberFromBytesBE(byteMessage, orderBitLen);
@@ -79,8 +83,11 @@ namespace EllipticCurve {
             return new Signature(r, s, recoveryId);
         }
 
-        public static bool verify(string message, Signature signature, PublicKey publicKey, string hashfunc = "sha256") {
+        public static bool verify(string message, Signature signature, PublicKey publicKey, string hashfunc = null) {
             CurveFp curve = publicKey.curve;
+            if (hashfunc == null) {
+                hashfunc = defaultHash(curve);
+            }
             byte[] byteMessage = computeHash(message, hashfunc);
             int orderBitLen = curve.NBitLength;
             BigInteger numberMessage = Utils.Integer.numberFromBytesBE(byteMessage, orderBitLen);
@@ -111,6 +118,17 @@ namespace EllipticCurve {
                 return false;
             }
             return Utils.Integer.modulo(v.x, curve.N) == sigR;
+        }
+
+        private static readonly int[] _secp384r1Oid = { 1, 3, 132, 0, 34 };
+
+        // Keyed on the OID by value so a caller-built curve with these constants
+        // gets SHA-384 too; a curve with no OID keeps SHA-256.
+        private static string defaultHash(CurveFp curve) {
+            if (curve.oid != null && curve.oid.SequenceEqual(_secp384r1Oid)) {
+                return "sha384";
+            }
+            return "sha256";
         }
 
         private static byte[] computeHash(string message, string hashfunc) {

@@ -24,7 +24,15 @@ dotnet add package starkbank-ecdsa
 
 ### Curves
 
-We currently support `secp256k1` and `prime256v1` (P-256), but you can add more curves to the project. You just need to use the `Curves.add()` function.
+We currently support the curves below, but you can add more curves to the project. You just need to use the `Curves.add()` function.
+
+| Curve | Name | Default hash |
+| ----- | ---- | ------------ |
+| `secp256k1` | `Curves.secp256k1` | SHA-256 |
+| `prime256v1` (P-256) | `Curves.prime256v1`, `Curves.p256` | SHA-256 |
+| `secp384r1` (P-384) | `Curves.secp384r1`, `Curves.p384` | SHA-384 |
+
+`Ecdsa.sign` and `Ecdsa.verify` use the default hash when no hash is given; an explicit hash always wins.
 
 ### Speed
 
