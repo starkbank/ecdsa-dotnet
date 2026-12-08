@@ -13,6 +13,8 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+### Fixed
+- private key DER now wraps the public point in a BIT STRING, as OpenSSL does
 
 ## [1.3.3] - 2021-11-09
 ### Fixed
