@@ -45,7 +45,7 @@ namespace EllipticCurve {
                     Utils.Der.encodeInteger(1),
                     Utils.Der.encodeOctetString(toString()),
                     Utils.Der.encodeConstructed(0, Utils.Der.encodeOid(curve.oid)),
-                    Utils.Der.encodeConstructed(1, encodedPublicKey)
+                    Utils.Der.encodeConstructed(1, Utils.Der.encodeBitString(encodedPublicKey))
                 }
             );
         }
