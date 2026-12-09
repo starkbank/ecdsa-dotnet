@@ -51,8 +51,8 @@ How to sign a json message for [Stark Bank]:
 ```csharp
 using EllipticCurve;
 
-// Generate privateKey from PEM string
-PrivateKey privateKey = PrivateKey.fromPem("-----BEGIN EC PARAMETERS-----\nBgUrgQQACg==\n-----END EC PARAMETERS-----\n-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIODvZuS34wFbt0X53+P5EnSj6tMjfVK01dD1dgDH02RzoAcGBSuBBAAK\noUQDQgAE/nvHu/SQQaos9TUljQsUuKI15Zr5SabPrbwtbfT/408rkVVzq8vAisbB\nRmpeRREXj5aog/Mq8RrdYy75W9q/Ig==\n-----END EC PRIVATE KEY-----\n");
+// Read the private key you registered with Stark Bank from its PEM file
+PrivateKey privateKey = PrivateKey.fromPem(EllipticCurve.Utils.File.read("privateKey.pem"));
 
 // Create message from json
 string message = "{\"transfers\":[{\"amount\":100000000}]}";

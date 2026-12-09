@@ -6,10 +6,10 @@ namespace StarkbankEcdsaTests {
 
     public class TestPrivateKeyDer {
 
-        // Produced by running PrivateKey.toDer() of commit 452ed20 (before the BIT STRING
-        // fix) on files/privateKey.pem: the public point sits in [1] as a1 42 00 04 ...,
+        // The DER of files/privateKey.pem in the form PrivateKey.toDer() produced before the
+        // BIT STRING fix (commit 452ed20): the public point sits in [1] as a1 42 00 04 ...,
         // with no 03 tag.
-        private const string baseFormDerHex = "30720201010420e0ef66e4b7e3015bb745f9dfe3f91274a3ead3237d52b4d5d0f57600c7d36473a00706052b8104000aa1420004fe7bc7bbf49041aa2cf535258d0b14b8a235e59af949a6cfadbc2d6df4ffe34f2b915573abcbc08ac6c1466a5e4511178f96a883f32af11add632ef95bdabf22";
+        private const string baseFormDerHex = "30720201010420cc2e094d893b178fee79f2897979dca38207fde57482261519e39c825fee7651a00706052b8104000aa1420004cacbf6303d1fc2c65108cb4bde91753c590457a4fbb6a0bcf23c60b9d4ec9654d37f7329d89635f533016f1f6f8fa7418a92cd3749318c439bbbb162bf6573c2";
 
         // Absolute path from the test binary, independent of PathFixture's working directory.
         private static string fixturePath(string name) {
