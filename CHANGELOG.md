@@ -14,7 +14,7 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-04-30
+## [2.0.0] - 2026-12-09
 ### Changed
 - Security changes
 
