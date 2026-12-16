@@ -75,6 +75,12 @@ namespace StarkbankEcdsaTests {
             Assert.Equal(privateKey.secret, PrivateKey.fromPem(privateKey.toPem()).secret);
         }
 
+        [Fact]
+        public void testPublicKeyDerMatchesFixture() {
+            string pem = EllipticCurve.Utils.File.read(fixturePath("p384PublicKey.pem"));
+            Assert.Equal(EllipticCurve.Utils.Der.fromPem(pem), p384PublicKey().toDer());
+        }
+
         // S4
         [Fact]
         public void testDerivedPublicKey() {
