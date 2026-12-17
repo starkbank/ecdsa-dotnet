@@ -1,0 +1,185 @@
+name: build
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions: {}
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PROJECT: EcdsaDotNet/EcdsaDotNet/StarkbankEcdsa.csproj
+  DOTNET_VERSION: 10.0.x
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      packageId: ${{ steps.meta.outputs.packageId }}
+      version: ${{ steps.meta.outputs.version }}
+      shouldPublish: ${{ steps.meta.outputs.shouldPublish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Read package metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          props=$(dotnet msbuild "$PROJECT" -getProperty:PackageId -getProperty:PackageVersion)
+          packageId=$(jq -r '.Properties.PackageId' <<< "$props")
+          version=$(jq -r '.Properties.PackageVersion' <<< "$props")
+          if [[ ! "$packageId" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Invalid PackageId '$packageId'"
+            exit 1
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid PackageVersion '$version'"
+            exit 1
+          fi
+          indexUrl="https://api.nuget.org/v3-flatcontainer/${packageId,,}/index.json"
+          status=$(curl --silent --show-error --retry 3 --output versions.json --write-out '%{http_code}' "$indexUrl")
+          shouldPublish=false
+          case "$status" in
+            404)
+              shouldPublish=true
+              ;;
+            200)
+              if ! jq -e --arg v "${version,,}" '.versions | index($v)' versions.json > /dev/null; then
+                shouldPublish=true
+              fi
+              ;;
+            *)
+              echo "::error::Unexpected HTTP $status from $indexUrl"
+              exit 1
+              ;;
+          esac
+          rm -f versions.json
+          echo "packageId=$packageId" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "shouldPublish=$shouldPublish" >> "$GITHUB_OUTPUT"
+          echo "$packageId $version shouldPublish=$shouldPublish" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore
+        run: dotnet restore "$PROJECT"
+
+      - name: Pack
+        run: >-
+          dotnet pack "$PROJECT"
+          --configuration Release
+          --no-restore
+          --output dist
+          -p:ContinuousIntegrationBuild=true
+          -p:Deterministic=true
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: >-
+      github.event_name == 'push'
+      && github.ref == 'refs/heads/master'
+      && needs.build.outputs.shouldPublish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://www.nuget.org/packages/${{ needs.build.outputs.packageId }}/${{ needs.build.outputs.version }}
+    permissions:
+      id-token: write
+      attestations: write
+    env:
+      PACKAGE_ID: ${{ needs.build.outputs.packageId }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - name: Check package
+        run: |
+          set -euo pipefail
+          expected="dist/${PACKAGE_ID}.${VERSION}.nupkg"
+          count=$(find dist -maxdepth 1 -name '*.nupkg' | wc -l)
+          if [[ "$count" -ne 1 || ! -f "$expected" ]]; then
+            echo "::error::Expected exactly $expected"
+            ls -la dist
+            exit 1
+          fi
+          sha256sum "$expected" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.nupkg
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Push to nuget.org
+        env:
+          NUGET_USER: ${{ secrets.NUGET_USER }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$NUGET_USER" ]]; then
+            echo "::error::Secret NUGET_USER is not set in the production environment"
+            exit 1
+          fi
+          oidcToken=$(curl --silent --show-error --fail --retry 3 --get \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --data-urlencode "audience=https://www.nuget.org" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r '.value')
+          echo "::add-mask::$oidcToken"
+          body=$(jq -n --arg username "$NUGET_USER" '{username: $username, tokenType: "ApiKey"}')
+          status=$(curl --silent --show-error --output token.json --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer $oidcToken" \
+            --header "Content-Type: application/json" \
+            --data "$body" \
+            https://www.nuget.org/api/v2/token)
+          if [[ "$status" != "200" ]]; then
+            echo "::error::nuget.org token exchange failed (HTTP $status): $(jq -r '.error? // empty' token.json 2>/dev/null)"
+            rm -f token.json
+            exit 1
+          fi
+          apiKey=$(jq -r '.apiKey // empty' token.json)
+          rm -f token.json
+          if [[ -z "$apiKey" ]]; then
+            echo "::error::nuget.org token exchange returned no apiKey"
+            exit 1
+          fi
+          echo "::add-mask::$apiKey"
+          dotnet nuget push "dist/${PACKAGE_ID}.${VERSION}.nupkg" \
+            --api-key "$apiKey" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

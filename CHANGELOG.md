@@ -22,6 +22,7 @@ Given a version number MAJOR.MINOR.PATCH, increment:
   - `Signature.toDer`, `Signature.toBase64`, `Signature.fromDer` and `Signature.fromBase64` gained an optional boolean parameter (recovery id)
   - `CurveFp` constructor gained an optional `glvParams` parameter
 - The assembly name is now `StarkBankEcdsa` (1.3.3 shipped `StarkbankEcdsa`) and `AssemblyVersion` moves from 1.0.0.0 to 2.0.0.0: recompile against 2.0.0. The package id is still `starkbank-ecdsa`
+- The assembly is no longer strong-named; .NET Framework consumers that are themselves strong-named must reference it without a strong-name requirement
 
 ### Added
 - secp384r1 (P-384) curve, signing and verifying with SHA-384 by default
