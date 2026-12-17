@@ -24,7 +24,15 @@ dotnet add package starkbank-ecdsa
 
 ### Curves
 
-We currently support `secp256k1` and `prime256v1` (P-256), but you can add more curves to the project. You just need to use the `Curves.add()` function.
+We currently support the curves below, but you can add more curves to the project. You just need to use the `Curves.add()` function.
+
+| Curve | Name | Default hash |
+| ----- | ---- | ------------ |
+| `secp256k1` | `Curves.secp256k1` | SHA-256 |
+| `prime256v1` (P-256) | `Curves.prime256v1`, `Curves.p256` | SHA-256 |
+| `secp384r1` (P-384) | `Curves.secp384r1`, `Curves.p384` | SHA-384 |
+
+`Ecdsa.sign` and `Ecdsa.verify` use the default hash when no hash is given; an explicit hash always wins.
 
 ### Speed
 
@@ -43,8 +51,8 @@ How to sign a json message for [Stark Bank]:
 ```csharp
 using EllipticCurve;
 
-// Generate privateKey from PEM string
-PrivateKey privateKey = PrivateKey.fromPem("-----BEGIN EC PARAMETERS-----\nBgUrgQQACg==\n-----END EC PARAMETERS-----\n-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIODvZuS34wFbt0X53+P5EnSj6tMjfVK01dD1dgDH02RzoAcGBSuBBAAK\noUQDQgAE/nvHu/SQQaos9TUljQsUuKI15Zr5SabPrbwtbfT/408rkVVzq8vAisbB\nRmpeRREXj5aog/Mq8RrdYy75W9q/Ig==\n-----END EC PRIVATE KEY-----\n");
+// Read the private key you registered with Stark Bank from its PEM file
+PrivateKey privateKey = PrivateKey.fromPem(EllipticCurve.Utils.File.read("privateKey.pem"));
 
 // Create message from json
 string message = "{\"transfers\":[{\"amount\":100000000}]}";
